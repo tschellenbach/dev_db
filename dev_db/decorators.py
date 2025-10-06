@@ -1,10 +1,8 @@
-
 from functools import wraps
-from django.utils.decorators import available_attrs
 
 
 def simplify_class_decorator(class_decorator):
-    '''
+    """
     Makes the decorator syntax uniform
     Regardless if you call the decorator like
         @decorator
@@ -21,13 +19,12 @@ def simplify_class_decorator(class_decorator):
     __call__()
         return a function which accepts the *args and *kwargs intended
         for fn
-    '''
+    """
+
     # this makes sure the resulting decorator shows up as
     # function FacebookRequired instead of outer
     @wraps(class_decorator)
     def outer(fn=None, *decorator_args, **decorator_kwargs):
-        # wraps isn't needed, the decorator should do the wrapping :)
-        # @wraps(fn, assigned=available_attrs(fn))
         def actual_decorator(fn):
             instance = class_decorator(fn, *decorator_args, **decorator_kwargs)
             _wrapped_view = instance.__call__()
@@ -39,11 +36,11 @@ def simplify_class_decorator(class_decorator):
             wrapped_view = actual_decorator
 
         return wrapped_view
+
     return outer
 
 
-class CachedDecorator(object):
-
+class CachedDecorator:
     """
     Decorator which cached the call to the give function. Usage example ::
 
@@ -64,17 +61,17 @@ class CachedDecorator(object):
     """
 
     def __init__(self, fn, key, timeout):
-        '''
+        """
         :param fn: the function passed to the decorator
         :param key: a python format string used for determining the key, ie 'key_%(user_id)s'
         :param timeout: timeout in seconds
-        '''
+        """
         self.fn = fn
         self.key = key
         self.timeout = timeout
 
     def __call__(self):
-        '''
+        """
         When the decorator is called like this
             @cached
             The call will receive
@@ -82,8 +79,9 @@ class CachedDecorator(object):
         Otherwise it will be like
             @cached()
             The init will receive the parameters
-        '''
-        @wraps(self.fn, assigned=available_attrs(self.fn))
+        """
+
+        @wraps(self.fn)
         def wrapped_view(*args, **kwargs):
             response = self.cached(self.fn, *args, **kwargs)
             return response
@@ -91,10 +89,11 @@ class CachedDecorator(object):
         return wrapped_view
 
     def cached(self, fn, *args, **kwargs):
-        '''
+        """
         try the cache and fallback to the function
-        '''
+        """
         from django.core.cache import cache
+
         # simplify to only using kwargs for easy key string formatting
         args, kwargs = self.args_to_kwargs(fn, args, kwargs)
 
@@ -110,14 +109,18 @@ class CachedDecorator(object):
         return data
 
     def args_to_kwargs(self, fn, args, kwargs):
-        '''
+        """
         Turn arg bassed calls to kwargs
-        '''
+        """
         import inspect
-        argnames, varargs, keywords, defaults = inspect.getargspec(fn)
-        arg_kwargs = dict(zip(argnames, args))
+
+        # Use inspect.signature() instead of deprecated getargspec()
+        sig = inspect.signature(fn)
+        argnames = list(sig.parameters.keys())
+        arg_kwargs = dict(list(zip(argnames, args)))
         kwargs.update(arg_kwargs)
         args = []
         return args, kwargs
+
 
 cached = simplify_class_decorator(CachedDecorator)
